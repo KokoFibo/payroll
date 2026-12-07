@@ -877,27 +877,13 @@ class YfpresensiController extends Controller
             }
 
 
-            if ($shift == 'Malam') {
-
-                if ($is_saturday) {
-                    if ($total_jam_kerja >= 6) {
-                        // $jam_lembur = $jam_lembur + 1;
-                        $tambahan_shift_malam = 1;
-                    }
-                } else if ($is_sunday || $is_hari_libur_nasional) {
-                    if ($total_jam_kerja >= 8) {
-                        // $jam_lembur = $jam_lembur + 2;
-                        $tambahan_shift_malam = 1;
-                    }
-                } else {
-                    if ($total_jam_kerja >= 8) {
-                        // $jam_lembur = $jam_lembur + 1;
-                        $tambahan_shift_malam = 1;
-                    }
-                }
-            } else {
-                $tambahan_shift_malam = 0;
-            }
+            $tambahan_shift_malam = is_shift_malam_eligible(
+                $shift,
+                $late,
+                $total_jam_kerja,
+                $tgl,
+                $dataKaryawan->jabatan_id
+            ) ? 1 : 0;
 
             // khusus untuk security kode jabatan 17
             if ($dataKaryawan->jabatan_id == 17 && $shift == 'Malam') {

@@ -148,7 +148,7 @@ class Newpresensi extends Component
     {
         $this->user_id = $user_id;
 
-        $name_karyawan = Karyawan::where('id_karyawan', $user_id)->select('nama')->first();
+        $name_karyawan = Karyawan::where('id_karyawan', $user_id)->select('nama', 'jabatan_id')->first();
         $this->name = optional($name_karyawan)->nama;
 
         $this->dataArr = collect();
@@ -190,53 +190,61 @@ class Newpresensi extends Component
                     $table_warning = false;
 
                     if ($d->shift == 'Malam') {
-                        $tgl_khusus = Harikhusus::where('date', $d->date)->first();
-                        if ($tgl_khusus) {
-                            // tanggal khusus
-                            if (khusus_is_saturday($d->date)) {
-                                if ($jam_kerja >= 6) {
-                                    // $jam_lembur = $jam_lembur + 1;
-                                    $tambahan_shift_malam = 1;
-                                }
-                            } else if (khusus_is_sunday($d->date)) {
-                                if ($jam_kerja >= 16) {
-                                    // $jam_lembur = $jam_lembur + 2;
-                                    $tambahan_shift_malam = 1;
-                                }
-                            } else {
-                                if ($jam_kerja >= 8) {
-                                    // $jam_lembur = $jam_lembur + 1;
-                                    $tambahan_shift_malam = 1;
-                                }
-                            }
+                        if (is_jabatan_khusus(optional($name_karyawan)->jabatan_id) != 1) {
+                            $tambahan_shift_malam = is_shift_malam_eligible(
+                                $d->shift,
+                                $terlambat,
+                                $jam_kerja,
+                                $d->date,
+                                optional($name_karyawan)->jabatan_id
+                            ) ? 1 : 0;
                         } else {
-                            // bukan Tanggal Khusus
-                            if (is_saturday($d->date)) {
-                                if ($jam_kerja >= 6) {
-                                    // $jam_lembur = $jam_lembur + 1;
-                                    $tambahan_shift_malam = 1;
-                                }
-                            } else if (is_sunday($d->date)) {
-
-
-                                if ($d->date === "2026-03-15") {
-                                    if ($jam_kerja >= 8) {
+                            $tgl_khusus = Harikhusus::where('date', $d->date)->first();
+                            if ($tgl_khusus) {
+                                // tanggal khusus
+                                if (khusus_is_saturday($d->date)) {
+                                    if ($jam_kerja >= 6) {
+                                        // $jam_lembur = $jam_lembur + 1;
+                                        $tambahan_shift_malam = 1;
+                                    }
+                                } else if (khusus_is_sunday($d->date)) {
+                                    if ($jam_kerja >= 16) {
                                         // $jam_lembur = $jam_lembur + 2;
                                         $tambahan_shift_malam = 1;
                                     }
                                 } else {
-
-                                    if ($jam_kerja_libur >= 16) {
-                                        // $jam_lembur = $jam_lembur + 2;
+                                    if ($jam_kerja >= 8) {
+                                        // $jam_lembur = $jam_lembur + 1;
                                         $tambahan_shift_malam = 1;
                                     }
                                 }
-
-                                // dd($d->date, $tambahan_shift_malam, $jam_kerja);
                             } else {
-                                if ($jam_kerja >= 8) {
-                                    // $jam_lembur = $jam_lembur + 1;
-                                    $tambahan_shift_malam = 1;
+                                // bukan Tanggal Khusus
+                                if (is_saturday($d->date)) {
+                                    if ($jam_kerja >= 6) {
+                                        // $jam_lembur = $jam_lembur + 1;
+                                        $tambahan_shift_malam = 1;
+                                    }
+                                } else if (is_sunday($d->date)) {
+
+
+                                    if ($d->date === "2026-03-15") {
+                                        if ($jam_kerja >= 8) {
+                                            // $jam_lembur = $jam_lembur + 2;
+                                            $tambahan_shift_malam = 1;
+                                        }
+                                    } else {
+
+                                        if ($jam_kerja_libur >= 16) {
+                                            // $jam_lembur = $jam_lembur + 2;
+                                            $tambahan_shift_malam = 1;
+                                        }
+                                    }
+                                } else {
+                                    if ($jam_kerja >= 8) {
+                                        // $jam_lembur = $jam_lembur + 1;
+                                        $tambahan_shift_malam = 1;
+                                    }
                                 }
                             }
                         }
@@ -519,28 +527,13 @@ class Newpresensi extends Component
 
         // hitung tambahan shift malam
 
-        if ($data->shift == 'Malam') {
-            if (is_saturday($data->date)) {
-                if ($data->total_jam_kerja >= 6) {
-                    // $jam_lembur = $jam_lembur + 1;
-                    $data->shift_malam = 1;
-                }
-            } else if (is_sunday($data->date) || is_libur_nasional($data->date)) {
-                if ($data->total_jam_kerja >= 8) {
-                    // $jam_lembur = $jam_lembur + 2;
-                    $data->shift_malam = 1;
-                }
-            } else {
-                if ($data->total_jam_kerja >= 8) {
-                    // $jam_lembur = $jam_lembur + 1;
-                    $data->shift_malam = 1;
-                } else {
-                    $data->shift_malam = 0;
-                }
-            }
-        } else {
-            $data->shift_malam = 0;
-        }
+        $data->shift_malam = is_shift_malam_eligible(
+            $data->shift,
+            $data->late,
+            $data->total_jam_kerja,
+            $data->date,
+            $dataKaryawan->jabatan_id
+        ) ? 1 : 0;
 
 
         // khusus untuk security kode jabatan 17
@@ -825,6 +818,40 @@ class Newpresensi extends Component
                 ->paginate($this->rowsPerPage);
             // $this->is_no_scan = false;
         }
+        $datas->getCollection()->transform(function ($data) {
+            $data->late_flags = [
+                'first_in' => (float) checkFirstInLate(
+                    $data->first_in,
+                    $data->shift,
+                    $data->date,
+                    $data->placement_id
+                ) > 0,
+                'first_out' => (float) checkFirstOutLate(
+                    $data->first_out,
+                    $data->shift,
+                    $data->date,
+                    $data->jabatan_id,
+                    $data->placement_id
+                ) > 0,
+                'second_in' => (float) checkSecondInLate(
+                    $data->second_in,
+                    $data->shift,
+                    $data->first_out,
+                    $data->date,
+                    $data->jabatan_id,
+                    $data->placement_id
+                ) > 0,
+                'second_out' => (float) checkSecondOutLate(
+                    $data->second_out,
+                    $data->shift,
+                    $data->date,
+                    $data->jabatan_id,
+                    $data->placement_id
+                ) > 0,
+            ];
+
+            return $data;
+        });
         $this->is_presensi_locked = $this->check_presensi_locked();
         $this->checkData();
         return view('livewire.newpresensi', [
