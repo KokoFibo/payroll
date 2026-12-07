@@ -3009,10 +3009,149 @@ function checkFirstInLate($check_in, $shift, $tgl, $placement_id)
     return $late;
 }
 
+function is_monday_to_thursday($tanggal)
+{
+    if ($tanggal === null || $tanggal === '') {
+        return false;
+    }
+
+    $date = Carbon::parse($tanggal);
+
+    return $date->isMonday()
+        || $date->isTuesday()
+        || $date->isWednesday()
+        || $date->isThursday();
+}
+
+function senin_kamis_break_pairs($shift)
+{
+    if ($shift === 'Pagi') {
+        return [
+            ['group' => 1, 'out' => 11 * 60, 'in' => 12 * 60],
+            ['group' => 2, 'out' => 11 * 60 + 30, 'in' => 12 * 60 + 30],
+            ['group' => 3, 'out' => 12 * 60, 'in' => 13 * 60],
+        ];
+    }
+
+    if ($shift === 'Malam') {
+        return [
+            ['group' => 1, 'out' => 23 * 60, 'in' => 24 * 60],
+            ['group' => 2, 'out' => 23 * 60 + 30, 'in' => 24 * 60 + 30],
+            ['group' => 3, 'out' => 24 * 60, 'in' => 25 * 60],
+        ];
+    }
+
+    return [];
+}
+
+function senin_kamis_break_pair_for_first_out($first_out, $second_in, $shift)
+{
+    if ($first_out === null || $first_out === '' || $second_in === null || $second_in === '') {
+        return null;
+    }
+
+    $pairs = senin_kamis_break_pairs($shift);
+
+    if ($pairs === []) {
+        return null;
+    }
+
+    $firstOutMinutes = hoursToMinutes(Carbon::parse($first_out)->format('H:i'));
+    $secondInMinutes = hoursToMinutes(Carbon::parse($second_in)->format('H:i'));
+
+    if ($shift === 'Malam' && $firstOutMinutes < 12 * 60) {
+        $firstOutMinutes += 24 * 60;
+    }
+
+    $matched = null;
+
+    foreach ($pairs as $index => $pair) {
+        $nextPair = $pairs[$index + 1] ?? null;
+
+        if ($firstOutMinutes < $pair['out']) {
+            continue;
+        }
+
+        if ($nextPair === null || $firstOutMinutes < $nextPair['out']) {
+            $matched = $pair;
+
+            break;
+        }
+    }
+
+    if ($matched === null) {
+        return null;
+    }
+
+    while ($secondInMinutes < $firstOutMinutes) {
+        $secondInMinutes += 24 * 60;
+    }
+
+    return [
+        ...$matched,
+        'second_in_minutes' => $secondInMinutes,
+    ];
+}
+
+function remove_nearby_duplicate_punch_times($punchTimes)
+{
+    $cleaned = [];
+    $lastPunchMinutes = null;
+
+    foreach ($punchTimes as $key => $punchTime) {
+        if ($punchTime === null || $punchTime === '') {
+            $cleaned[$key] = $punchTime;
+
+            continue;
+        }
+
+        $punchMinutes = hoursToMinutes(Carbon::parse($punchTime)->format('H:i'));
+
+        if ($lastPunchMinutes !== null && $punchMinutes < $lastPunchMinutes
+            && ($lastPunchMinutes - $punchMinutes) > 12 * 60) {
+            $punchMinutes += 24 * 60;
+        }
+
+        $gapMinutes = $lastPunchMinutes === null
+            ? null
+            : $punchMinutes - $lastPunchMinutes;
+
+        if ($gapMinutes !== null && $gapMinutes >= 0 && $gapMinutes <= 2) {
+            $cleaned[$key] = null;
+
+            continue;
+        }
+
+        $cleaned[$key] = $punchTime;
+        $lastPunchMinutes = $punchMinutes;
+    }
+
+    return $cleaned;
+}
+
 function checkFirstOutLate($first_out, $shift, $tgl, $jabatan, $placement_id)
 {
     $perJam = 60;
     $late = null;
+
+    if (is_monday_to_thursday($tgl) && is_jabatan_khusus($jabatan) != 1) {
+        if ($first_out === null || $first_out === '' || ! in_array($shift, ['Pagi', 'Malam'], true)) {
+            return null;
+        }
+
+        $expectedFirstOut = $shift === 'Pagi' ? 11 * 60 : 23 * 60;
+        $firstOutMinutes = hoursToMinutes(Carbon::parse($first_out)->format('H:i'));
+
+        if ($shift === 'Malam' && $firstOutMinutes < 12 * 60) {
+            $firstOutMinutes += 24 * 60;
+        }
+
+        $earlyMinutes = $expectedFirstOut - $firstOutMinutes;
+
+        return $earlyMinutes > 0
+            ? (int) ceil($earlyMinutes / $perJam)
+            : null;
+    }
 
     $is_saturday = is_saturday($tgl);
 
@@ -3096,6 +3235,23 @@ function checkSecondInLate($second_in, $shift, $firstOut, $tgl, $jabatan, $place
 {
     $perJam = 60;
     $late = null;
+
+    if (is_monday_to_thursday($tgl) && is_jabatan_khusus($jabatan) != 1) {
+        $matchedBreak = senin_kamis_break_pair_for_first_out($firstOut, $second_in, $shift);
+
+        if ($matchedBreak === null) {
+            return null;
+        }
+
+        $toleranceMinutes = 3;
+        $lateMinutes = $matchedBreak['second_in_minutes']
+            - ($matchedBreak['in'] + $toleranceMinutes);
+
+        return $lateMinutes > 0
+            ? (int) ceil($lateMinutes / $perJam)
+            : null;
+    }
+
     $is_saturday = is_saturday($tgl);
 
 
