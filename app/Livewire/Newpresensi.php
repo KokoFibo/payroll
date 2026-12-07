@@ -417,6 +417,21 @@ class Newpresensi extends Component
 
 
 
+        $cleanedPunchTimes = remove_nearby_duplicate_punch_times([
+            'first_in' => $this->first_in,
+            'first_out' => $this->first_out,
+            'second_in' => $this->second_in,
+            'second_out' => $this->second_out,
+            'overtime_in' => $this->overtime_in,
+            'overtime_out' => $this->overtime_out,
+        ]);
+        $this->first_in = $cleanedPunchTimes['first_in'];
+        $this->first_out = $cleanedPunchTimes['first_out'];
+        $this->second_in = $cleanedPunchTimes['second_in'];
+        $this->second_out = $cleanedPunchTimes['second_out'];
+        $this->overtime_in = $cleanedPunchTimes['overtime_in'];
+        $this->overtime_out = $cleanedPunchTimes['overtime_out'];
+
         $data->first_in = $this->first_in;
         $data->first_out = $this->first_out;
         $data->second_in = $this->second_in;

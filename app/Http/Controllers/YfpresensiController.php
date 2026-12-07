@@ -500,7 +500,14 @@ class YfpresensiController extends Controller
             // ini mulai masukin data perID
             $tablePresensi = DB::table('yfpresensis')
                 ->where('user_id', $kh->user_id)
+                ->orderBy('id')
                 ->get();
+            $cleanedPunchTimes = remove_nearby_duplicate_punch_times(
+                $tablePresensi->pluck('time')->all(),
+            );
+            $tablePresensi = $tablePresensi
+                ->filter(fn ($punch, $index) => $cleanedPunchTimes[$index] !== null)
+                ->values();
             // $is_saturday = is_saturday($kh->date);
             // Batasanm Puasa
 

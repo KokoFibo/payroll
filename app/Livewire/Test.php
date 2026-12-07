@@ -2,35 +2,35 @@
 
 namespace App\Livewire;
 
-use ZipArchive;
-use Carbon\Carbon;
-use App\Models\Ter;
-use App\Models\User;
-
-use App\Models\Company;
-use App\Models\Jabatan;
-use App\Models\Payroll;
-use Livewire\Component;
-use App\Models\Karyawan;
-use App\Models\Tambahan;
-use App\Models\Placement;
-use App\Models\Requester;
-use App\Models\Department;
-use App\Models\Jamkerjaid;
-use App\Models\Rekapbackup;
-use Livewire\WithPagination;
+use App\Models\Applicantdata;
 use App\Models\Applicantfile;
 use App\Models\Bonuspotongan;
+use App\Models\Company;
+use App\Models\Department;
+use App\Models\Jabatan;
+use App\Models\Jamkerjaid;
+use App\Models\Karyawan;
 use App\Models\Liburnasional;
-use Illuminate\Http\Response;
-use App\Models\Yfrekappresensi;
-use Illuminate\Support\Facades\DB;
+use App\Models\Payroll;
 use App\Models\Personnelrequestform;
+use App\Models\Placement;
+use App\Models\Rekapbackup;
+use App\Models\Requester;
+use App\Models\Tambahan;
+use App\Models\Ter;
+use App\Models\User;
+use App\Models\Yfrekappresensi;
+use Carbon\Carbon;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Spatie\Activitylog\Models\Activity;
 use Illuminate\Support\Str;
+use Livewire\Component;
+use Livewire\WithPagination;
+use Spatie\Activitylog\Models\Activity;
+use ZipArchive;
 
 class Test extends Component
 {
@@ -173,7 +173,6 @@ class Test extends Component
 
   public function render()
   {
-
 
 
 
