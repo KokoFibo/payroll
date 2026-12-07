@@ -2846,6 +2846,25 @@ function is_jabatan_khusus($jabatan)
     return $jabatan_khusus;
 }
 
+function is_shift_malam_eligible($shift, $late, $total_jam_kerja, $tanggal, $jabatan)
+{
+    if ($shift !== 'Malam') {
+        return false;
+    }
+
+    if (is_jabatan_khusus($jabatan) != 1 && (float) $late > 0) {
+        return false;
+    }
+
+    if (is_jabatan_khusus($jabatan) == 1) {
+        $minimum_hours = is_saturday($tanggal) ? 6 : 8;
+    } else {
+        $minimum_hours = Carbon::parse($tanggal)->isSaturday() ? 6 : 8;
+    }
+
+    return (float) $total_jam_kerja >= $minimum_hours;
+}
+
 function late_check_detail($first_in, $first_out, $second_in, $second_out, $overtime_in, $shift, $tgl, $id)
 {
     // bugs
@@ -3023,6 +3042,103 @@ function is_monday_to_thursday($tanggal)
         || $date->isThursday();
 }
 
+function regular_break_schedule_applies($tanggal, $shift, $jabatan)
+{
+    if ($tanggal === null || $tanggal === '') {
+        return false;
+    }
+
+    if (!in_array($shift, ['Pagi', 'Malam'], true)) {
+        return false;
+    }
+
+    return is_jabatan_khusus($jabatan) != 1 && !is_puasa($tanggal);
+}
+
+function regular_break_pairs($tanggal, $shift)
+{
+    $date = Carbon::parse($tanggal);
+
+    if ($shift === 'Pagi') {
+        if ($date->isFriday()) {
+            return [
+                ['group' => 1, 'out' => 11 * 60 + 30, 'in' => 13 * 60],
+            ];
+        }
+
+        return [
+            ['group' => 1, 'out' => 11 * 60, 'in' => 12 * 60],
+            ['group' => 2, 'out' => 11 * 60 + 30, 'in' => 12 * 60 + 30],
+            ['group' => 3, 'out' => 12 * 60, 'in' => 13 * 60],
+        ];
+    }
+
+    if ($shift === 'Malam') {
+        if ($date->isSaturday()) {
+            return [
+                ['group' => 1, 'out' => 20 * 60 + 30, 'in' => 21 * 60 + 30],
+                ['group' => 2, 'out' => 21 * 60, 'in' => 22 * 60],
+            ];
+        }
+
+        return [
+            ['group' => 1, 'out' => 23 * 60, 'in' => 24 * 60],
+            ['group' => 2, 'out' => 23 * 60 + 30, 'in' => 24 * 60 + 30],
+            ['group' => 3, 'out' => 24 * 60, 'in' => 25 * 60],
+        ];
+    }
+
+    return [];
+}
+
+function regular_break_pair_for_first_out($first_out, $second_in, $shift, $tanggal)
+{
+    if ($first_out === null || $first_out === '' || $second_in === null || $second_in === '') {
+        return null;
+    }
+
+    $pairs = regular_break_pairs($tanggal, $shift);
+
+    if ($pairs === []) {
+        return null;
+    }
+
+    $firstOutMinutes = hoursToMinutes(Carbon::parse($first_out)->format('H:i'));
+    $secondInMinutes = hoursToMinutes(Carbon::parse($second_in)->format('H:i'));
+
+    if ($shift === 'Malam' && $firstOutMinutes < 12 * 60) {
+        $firstOutMinutes += 24 * 60;
+    }
+
+    $matched = null;
+
+    foreach ($pairs as $index => $pair) {
+        $nextPair = $pairs[$index + 1] ?? null;
+
+        if ($firstOutMinutes < $pair['out']) {
+            continue;
+        }
+
+        if ($nextPair === null || $firstOutMinutes < $nextPair['out']) {
+            $matched = $pair;
+            break;
+        }
+    }
+
+    if ($matched === null) {
+        return null;
+    }
+
+    while ($secondInMinutes < $firstOutMinutes) {
+        $secondInMinutes += 24 * 60;
+    }
+
+    return [
+        ...$matched,
+        'second_in_minutes' => $secondInMinutes,
+    ];
+}
+
 function senin_kamis_break_pairs($shift)
 {
     if ($shift === 'Pagi') {
@@ -3134,12 +3250,13 @@ function checkFirstOutLate($first_out, $shift, $tgl, $jabatan, $placement_id)
     $perJam = 60;
     $late = null;
 
-    if (is_monday_to_thursday($tgl) && is_jabatan_khusus($jabatan) != 1) {
+    if (regular_break_schedule_applies($tgl, $shift, $jabatan)) {
         if ($first_out === null || $first_out === '' || ! in_array($shift, ['Pagi', 'Malam'], true)) {
             return null;
         }
 
-        $expectedFirstOut = $shift === 'Pagi' ? 11 * 60 : 23 * 60;
+        $pairs = regular_break_pairs($tgl, $shift);
+        $expectedFirstOut = $pairs[0]['out'];
         $firstOutMinutes = hoursToMinutes(Carbon::parse($first_out)->format('H:i'));
 
         if ($shift === 'Malam' && $firstOutMinutes < 12 * 60) {
@@ -3236,8 +3353,8 @@ function checkSecondInLate($second_in, $shift, $firstOut, $tgl, $jabatan, $place
     $perJam = 60;
     $late = null;
 
-    if (is_monday_to_thursday($tgl) && is_jabatan_khusus($jabatan) != 1) {
-        $matchedBreak = senin_kamis_break_pair_for_first_out($firstOut, $second_in, $shift);
+    if (regular_break_schedule_applies($tgl, $shift, $jabatan)) {
+        $matchedBreak = regular_break_pair_for_first_out($firstOut, $second_in, $shift, $tgl);
 
         if ($matchedBreak === null) {
             return null;

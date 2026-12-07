@@ -59,17 +59,63 @@ class YfpresensiBreakRuleTest extends TestCase
         );
     }
 
-    public function test_monday_to_thursday_break_rules_ignore_fasting_period(): void
+    public function test_new_regular_break_rules_are_not_applied_during_fasting_period(): void
     {
-        $this->assertNull(checkFirstOutLate('11:00', 'Pagi', '2026-03-02', 0, null));
-        $this->assertSame(1, checkSecondInLate('12:04', 'Pagi', '11:00', '2026-03-02', 0, null));
+        $this->assertFalse(regular_break_schedule_applies('2026-03-02', 'Pagi', 0));
     }
 
-    public function test_friday_and_saturday_are_excluded_from_new_break_rules(): void
+    public function test_regular_day_shift_uses_three_break_groups_on_sunday_and_saturday(): void
     {
-        $this->assertFalse(is_monday_to_thursday('2026-11-29'));
-        $this->assertFalse(is_monday_to_thursday('2026-12-04'));
-        $this->assertFalse(is_monday_to_thursday('2026-12-05'));
+        $this->assertNull(checkFirstOutLate('11:00', 'Pagi', '2026-12-06', 0, null));
+        $this->assertNull(checkSecondInLate('12:03', 'Pagi', '11:00', '2026-12-06', 0, null));
+        $this->assertSame(1, checkSecondInLate('12:04', 'Pagi', '11:00', '2026-12-06', 0, null));
+        $this->assertNull(checkSecondInLate('12:33', 'Pagi', '11:30', '2026-12-05', 0, null));
+        $this->assertSame(1, checkSecondInLate('12:34', 'Pagi', '11:30', '2026-12-05', 0, null));
+        $this->assertNull(checkSecondInLate('13:03', 'Pagi', '12:00', '2026-12-05', 0, null));
+    }
+
+    public function test_regular_friday_day_shift_uses_one_break_group(): void
+    {
+        $this->assertSame(1, checkFirstOutLate('11:29', 'Pagi', '2026-12-04', 0, null));
+        $this->assertNull(checkFirstOutLate('11:30', 'Pagi', '2026-12-04', 0, null));
+        $this->assertNull(checkSecondInLate('13:03', 'Pagi', '11:30', '2026-12-04', 0, null));
+        $this->assertSame(1, checkSecondInLate('13:04', 'Pagi', '11:30', '2026-12-04', 0, null));
+    }
+
+    public function test_regular_night_shift_uses_three_break_groups_on_sunday_and_friday(): void
+    {
+        $this->assertNull(checkFirstOutLate('23:00', 'Malam', '2026-12-06', 0, null));
+        $this->assertNull(checkSecondInLate('00:03', 'Malam', '23:00', '2026-12-06', 0, null));
+        $this->assertSame(1, checkSecondInLate('00:04', 'Malam', '23:00', '2026-12-06', 0, null));
+        $this->assertNull(checkSecondInLate('00:33', 'Malam', '23:30', '2026-12-04', 0, null));
+        $this->assertSame(1, checkSecondInLate('00:34', 'Malam', '23:30', '2026-12-04', 0, null));
+        $this->assertNull(checkSecondInLate('01:03', 'Malam', '00:00', '2026-12-04', 0, null));
+    }
+
+    public function test_regular_saturday_night_keeps_late_first_out_in_second_group(): void
+    {
+        $matched = regular_break_pair_for_first_out('22:10', '22:15', 'Malam', '2026-12-05');
+
+        $this->assertSame(2, $matched['group']);
+        $this->assertNull(checkSecondInLate('22:03', 'Malam', '21:00', '2026-12-05', 0, null));
+        $this->assertSame(1, checkSecondInLate('22:15', 'Malam', '22:10', '2026-12-05', 0, null));
+    }
+
+    public function test_special_jobs_and_fasting_keep_old_break_rules(): void
+    {
+        $this->assertFalse(regular_break_schedule_applies('2026-12-05', 'Malam', 17));
+        $this->assertFalse(regular_break_schedule_applies('2026-12-05', 'Malam', 21));
+        $this->assertFalse(regular_break_schedule_applies('2026-12-05', 'Malam', 18));
+        $this->assertFalse(regular_break_schedule_applies('2026-03-02', 'Pagi', 0));
+    }
+
+    public function test_regular_night_shift_allowance_is_zero_when_late(): void
+    {
+        $this->assertTrue(is_shift_malam_eligible('Malam', 0, 8, '2026-12-08', 0));
+        $this->assertFalse(is_shift_malam_eligible('Malam', 1, 8, '2026-12-08', 0));
+        $this->assertTrue(is_shift_malam_eligible('Malam', 0, 6, '2026-12-05', 0));
+        $this->assertFalse(is_shift_malam_eligible('Malam', 0, 5.9, '2026-12-05', 0));
+        $this->assertFalse(is_shift_malam_eligible('Pagi', 0, 8, '2026-12-08', 0));
     }
 
     public function test_punch_within_two_minutes_is_removed_after_the_first_punch(): void

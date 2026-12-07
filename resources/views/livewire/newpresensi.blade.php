@@ -89,6 +89,44 @@
                         class="btn btn-sm btn-warning nightowl-daylight">{{ __('Delete Tgl Presensi') }}</button></a>
                 <a href="/addpresensi">
                     <button class="btn btn-sm btn-success nightowl-daylight">{{ __('Add Presensi') }}</button></a>
+                @php
+                    $scheduleDate = \Carbon\Carbon::parse($tanggal);
+                    $scheduleIsFriday = $scheduleDate->isFriday();
+                    $scheduleIsSaturday = $scheduleDate->isSaturday();
+                @endphp
+                <div class="border rounded bg-light px-3 py-2 small flex-grow-1">
+                    <div class="fw-semibold mb-1">
+                        Jadwal {{ $scheduleDate->locale('id')->translatedFormat('l, d M Y') }}
+                    </div>
+                    @if ($scheduleIsFriday)
+                        <div>
+                            <span class="fw-semibold text-primary">Pagi:</span>
+                            08:00–17:00. Istirahat 11:30–13:00 (satu kelompok).
+                        </div>
+                        <div class="mt-1">
+                            <span class="fw-semibold text-primary">Malam:</span>
+                            20:00–05:00. Istirahat 23:00–00:00, 23:30–00:30, 00:00–01:00.
+                        </div>
+                    @elseif ($scheduleIsSaturday)
+                        <div>
+                            <span class="fw-semibold text-primary">Pagi:</span>
+                            08:00–15:00. Istirahat 11:00–12:00, 11:30–12:30, 12:00–13:00.
+                        </div>
+                        <div class="mt-1">
+                            <span class="fw-semibold text-primary">Malam:</span>
+                            17:00–00:00. Istirahat 20:30–21:30, 21:00–22:00.
+                        </div>
+                    @else
+                        <div>
+                            <span class="fw-semibold text-primary">Pagi:</span>
+                            08:00–17:00. Istirahat 11:00–12:00, 11:30–12:30, 12:00–13:00.
+                        </div>
+                        <div class="mt-1">
+                            <span class="fw-semibold text-primary">Malam:</span>
+                            20:00–05:00. Istirahat 23:00–00:00, 23:30–00:30, 00:00–01:00.
+                        </div>
+                    @endif
+                </div>
             @endif
 
         </div>
@@ -392,13 +430,21 @@
                                 <td>{{ nama_placement($data->placement_id ?? '-') }}</td>
                                 <td>{{ nama_jabatan($data->jabatan_id ?? '-') }}</td>
 
-                                <td>{{ $data->first_in ? \Carbon\Carbon::parse($data->first_in)->format('H:i') : '-' }}
+                                <td @class(['text-danger fw-bold' => $data->late_flags['first_in'] ?? false])
+                                    title="{{ ($data->late_flags['first_in'] ?? false) ? 'Terlambat' : '' }}">
+                                    {{ $data->first_in ? \Carbon\Carbon::parse($data->first_in)->format('H:i') : '-' }}
                                 </td>
-                                <td>{{ $data->first_out ? \Carbon\Carbon::parse($data->first_out)->format('H:i') : '-' }}
+                                <td @class(['text-danger fw-bold' => $data->late_flags['first_out'] ?? false])
+                                    title="{{ ($data->late_flags['first_out'] ?? false) ? 'Terlambat' : '' }}">
+                                    {{ $data->first_out ? \Carbon\Carbon::parse($data->first_out)->format('H:i') : '-' }}
                                 </td>
-                                <td>{{ $data->second_in ? \Carbon\Carbon::parse($data->second_in)->format('H:i') : '-' }}
+                                <td @class(['text-danger fw-bold' => $data->late_flags['second_in'] ?? false])
+                                    title="{{ ($data->late_flags['second_in'] ?? false) ? 'Terlambat' : '' }}">
+                                    {{ $data->second_in ? \Carbon\Carbon::parse($data->second_in)->format('H:i') : '-' }}
                                 </td>
-                                <td>{{ $data->second_out ? \Carbon\Carbon::parse($data->second_out)->format('H:i') : '-' }}
+                                <td @class(['text-danger fw-bold' => $data->late_flags['second_out'] ?? false])
+                                    title="{{ ($data->late_flags['second_out'] ?? false) ? 'Terlambat' : '' }}">
+                                    {{ $data->second_out ? \Carbon\Carbon::parse($data->second_out)->format('H:i') : '-' }}
                                 </td>
                                 <td>{{ $data->overtime_in ? \Carbon\Carbon::parse($data->overtime_in)->format('H:i') : '-' }}
                                 </td>
@@ -413,7 +459,13 @@
                                 <td>{{ $data->total_hari_kerja_libur }}</td>
                                 <td>{{ $data->total_jam_lembur_libur }}</td>
                                 {{-- @endif --}}
-                                <td>{{ $data->late }}</td>
+                                <td>
+                                    @if ((float) ($data->late ?? 0) > 0)
+                                        <span class="text-danger fw-bold">{{ $data->late }} jam</span>
+                                    @else
+                                        {{ $data->late ?? 0 }}
+                                    @endif
+                                </td>
                                 {{-- <td>{{ $data->no_scan }}</td> --}}
                                 {{-- <td>{{ $data->no_scan_history }}</td> --}}
                                 <td>
