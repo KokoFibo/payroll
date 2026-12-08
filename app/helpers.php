@@ -2369,6 +2369,18 @@ function tgl_lengkap($tgl)
 
 function hitung_jam_kerja($first_in, $first_out, $second_in, $second_out, $late, $shift, $tgl, $jabatan, $placement_id)
 {
+    if (has_only_first_half_punches($first_in, $first_out, $second_in, $second_out)) {
+        $start = Carbon::parse($first_in);
+        $end = Carbon::parse($first_out);
+        $seconds = $end->getTimestamp() - $start->getTimestamp();
+
+        if ($seconds < 0) {
+            $seconds += 24 * 60 * 60;
+        }
+
+        return max(0, (int) floor($seconds / 3600));
+    }
+
     $perJam = 60;
     $is_saturday = is_saturday($tgl);
     $is_sunday = is_sunday($tgl);
@@ -2554,7 +2566,7 @@ function hitung_jam_kerja($first_in, $first_out, $second_in, $second_out, $late,
     //     }
     // }
 
-    return $jam_kerja;
+    return max(0, (int) floor($jam_kerja));
 }
 
 function karyawan_allow_edit($id, $role)
@@ -2795,6 +2807,10 @@ function trimTime($data)
 
 function late_check_jam_kerja_only($first_in, $first_out, $second_in, $second_out, $shift, $tgl, $jabatan, $placement_id)
 {
+    if (has_only_first_half_punches($first_in, $first_out, $second_in, $second_out)) {
+        return null;
+    }
+
     $late_1 = 0;
     $late_2 = 0;
     $late_3 = 0;
@@ -2865,8 +2881,24 @@ function is_shift_malam_eligible($shift, $late, $total_jam_kerja, $tanggal, $jab
     return (float) $total_jam_kerja >= $minimum_hours;
 }
 
-function late_check_detail($first_in, $first_out, $second_in, $second_out, $overtime_in, $shift, $tgl, $id)
+function has_only_first_half_punches($first_in, $first_out, $second_in, $second_out, $overtime_in = null, $overtime_out = null)
 {
+    $isBlank = fn ($value) => $value === null || $value === '';
+
+    return !$isBlank($first_in)
+        && !$isBlank($first_out)
+        && $isBlank($second_in)
+        && $isBlank($second_out)
+        && $isBlank($overtime_in)
+        && $isBlank($overtime_out);
+}
+
+function late_check_detail($first_in, $first_out, $second_in, $second_out, $overtime_in, $shift, $tgl, $id, $overtime_out = null)
+{
+    if (has_only_first_half_punches($first_in, $first_out, $second_in, $second_out, $overtime_in, $overtime_out)) {
+        return null;
+    }
+
     // bugs
     $hari_khusus = cek_hari_khusus($tgl);
     $setengah_hari = (

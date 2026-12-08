@@ -827,7 +827,7 @@ class YfpresensiController extends Controller
 
             $no_scan = noScan($first_in, $first_out, $second_in, $second_out, $overtime_in, $overtime_out);
             if ($gagal_scan == 1) $no_scan = 'No Scan';
-            $late = late_check_detail($first_in, $first_out, $second_in, $second_out, $overtime_in, $shift, $tgl, $kh->user_id);
+            $late = late_check_detail($first_in, $first_out, $second_in, $second_out, $overtime_in, $shift, $tgl, $kh->user_id, $overtime_out);
             $dataKaryawan = Karyawan::where('id_karyawan', $user_id)->first();
 
             if ($dataKaryawan->jabatan_id == 17 || $dataKaryawan->jabatan_id == 18 || $dataKaryawan->jabatan_id == 19 || $dataKaryawan->jabatan_id == 20) $late = 0;

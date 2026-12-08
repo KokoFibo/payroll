@@ -183,7 +183,14 @@ class Newpresensi extends Component
                     $jam_kerja_libur = $d->total_jam_kerja_libur;
                     $jam_lembur_libur = $d->total_jam_lembur_libur;
                     $hari_kerja_libur = $d->total_hari_kerja_libur;
-                    $terlambat = $d->late;
+                    $terlambat = has_only_first_half_punches(
+                        $d->first_in,
+                        $d->first_out,
+                        $d->second_in,
+                        $d->second_out,
+                        $d->overtime_in,
+                        $d->overtime_out
+                    ) ? null : $d->late;
 
                     //    $tambahan_shift_malam = $d->date
 
@@ -449,7 +456,7 @@ class Newpresensi extends Component
 
 
         $data->no_scan = noScan($this->first_in, $this->first_out, $this->second_in, $this->second_out, $this->overtime_in, $this->overtime_out);
-        $data->late = late_check_detail($this->first_in, $this->first_out, $this->second_in, $this->second_out, $this->overtime_in, $this->shift, $this->date, $this->late_user_id);
+        $data->late = late_check_detail($this->first_in, $this->first_out, $this->second_in, $this->second_out, $this->overtime_in, $this->shift, $this->date, $this->late_user_id, $this->overtime_out);
 
         if ($is_puasa) {
             // $dataKaryawan = Karyawan::where('id_karyawan', $data->user_id)->first();
@@ -819,6 +826,25 @@ class Newpresensi extends Component
             // $this->is_no_scan = false;
         }
         $datas->getCollection()->transform(function ($data) {
+            if (has_only_first_half_punches(
+                $data->first_in,
+                $data->first_out,
+                $data->second_in,
+                $data->second_out,
+                $data->overtime_in,
+                $data->overtime_out
+            )) {
+                $data->late = null;
+                $data->late_flags = [
+                    'first_in' => false,
+                    'first_out' => false,
+                    'second_in' => false,
+                    'second_out' => false,
+                ];
+
+                return $data;
+            }
+
             $data->late_flags = [
                 'first_in' => (float) checkFirstInLate(
                     $data->first_in,

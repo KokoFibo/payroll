@@ -118,6 +118,15 @@ class YfpresensiBreakRuleTest extends TestCase
         $this->assertFalse(is_shift_malam_eligible('Pagi', 0, 8, '2026-12-08', 0));
     }
 
+    public function test_first_half_only_does_not_count_as_late(): void
+    {
+        $this->assertTrue(has_only_first_half_punches('07:41', '11:01', null, null, null, null));
+        $this->assertNull(late_check_jam_kerja_only('07:41', '11:01', null, null, 'Pagi', '2026-12-10', 0, null));
+        $this->assertNull(late_check_detail('07:41', '11:01', null, null, null, 'Pagi', '2026-12-10', 0, null));
+        $this->assertSame(3, hitung_jam_kerja('07:41', '11:01', null, null, null, 'Pagi', '2026-12-10', 0, null));
+        $this->assertFalse(has_only_first_half_punches('07:41', '11:01', null, '16:03', null, null));
+    }
+
     public function test_punch_within_two_minutes_is_removed_after_the_first_punch(): void
     {
         $cleaned = remove_nearby_duplicate_punch_times([
