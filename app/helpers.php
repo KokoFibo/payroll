@@ -2367,6 +2367,22 @@ function tgl_lengkap($tgl)
         ->translatedFormat('d M Y');
 }
 
+function finalize_jam_kerja($jam_kerja, $shift, $tgl, $jabatan)
+{
+    $hours = max(0, (float) $jam_kerja);
+
+    if ($jabatan == 21 && $shift === 'Pagi' && Carbon::parse($tgl)->isFriday()) {
+        $hours = min(7.5, $hours);
+        $full_hours = floor($hours);
+
+        if (abs($hours - ($full_hours + 0.5)) < 0.001) {
+            return $full_hours + 0.5;
+        }
+    }
+
+    return (int) floor($hours);
+}
+
 function hitung_jam_kerja($first_in, $first_out, $second_in, $second_out, $late, $shift, $tgl, $jabatan, $placement_id)
 {
     if (has_only_first_half_punches($first_in, $first_out, $second_in, $second_out)) {
@@ -2378,7 +2394,7 @@ function hitung_jam_kerja($first_in, $first_out, $second_in, $second_out, $late,
             $seconds += 24 * 60 * 60;
         }
 
-        return max(0, (int) floor($seconds / 3600));
+        return finalize_jam_kerja($seconds / 3600, $shift, $tgl, $jabatan);
     }
 
     $perJam = 60;
@@ -2566,7 +2582,7 @@ function hitung_jam_kerja($first_in, $first_out, $second_in, $second_out, $late,
     //     }
     // }
 
-    return max(0, (int) floor($jam_kerja));
+    return finalize_jam_kerja($jam_kerja, $shift, $tgl, $jabatan);
 }
 
 function karyawan_allow_edit($id, $role)
