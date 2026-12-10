@@ -2371,13 +2371,12 @@ function finalize_jam_kerja($jam_kerja, $shift, $tgl, $jabatan)
 {
     $hours = max(0, (float) $jam_kerja);
 
-    if ($jabatan == 21 && $shift === 'Pagi' && Carbon::parse($tgl)->isFriday()) {
-        $hours = min(7.5, $hours);
-        $full_hours = floor($hours);
-
-        if (abs($hours - ($full_hours + 0.5)) < 0.001) {
-            return $full_hours + 0.5;
+    if ($jabatan != 17 && Carbon::parse($tgl)->isFriday()) {
+        if ($shift === 'Pagi') {
+            $hours = min(7.5, $hours);
         }
+
+        return floor($hours * 2) / 2;
     }
 
     return (int) floor($hours);
