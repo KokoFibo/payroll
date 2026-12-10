@@ -127,13 +127,14 @@ class YfpresensiBreakRuleTest extends TestCase
         $this->assertFalse(has_only_first_half_punches('07:41', '11:01', null, '16:03', null, null));
     }
 
-    public function test_qc_aging_friday_day_keeps_half_hours_up_to_seven_and_a_half(): void
+    public function test_friday_uses_half_hour_floor_except_security(): void
     {
-        $this->assertSame(7.5, finalize_jam_kerja(7.5, 'Pagi', '2026-12-11', 21));
-        $this->assertSame(6.5, finalize_jam_kerja(6.5, 'Pagi', '2026-12-11', 21));
+        $this->assertSame(7.5, finalize_jam_kerja(7.5, 'Pagi', '2026-12-11', 0));
+        $this->assertSame(6.5, finalize_jam_kerja(6.7, 'Pagi', '2026-12-11', 0));
+        $this->assertSame(4.5, finalize_jam_kerja(4.7, 'Malam', '2026-12-11', 0));
         $this->assertSame(7.5, finalize_jam_kerja(7.8, 'Pagi', '2026-12-11', 21));
-        $this->assertSame(7, finalize_jam_kerja(7.5, 'Pagi', '2026-12-11', 0));
-        $this->assertSame(7, finalize_jam_kerja(7.5, 'Malam', '2026-12-11', 21));
+        $this->assertSame(6.5, finalize_jam_kerja(6.7, 'Malam', '2026-12-11', 21));
+        $this->assertSame(7, finalize_jam_kerja(7.5, 'Pagi', '2026-12-11', 17));
         $this->assertSame(7, finalize_jam_kerja(7.5, 'Pagi', '2026-12-12', 21));
     }
 
