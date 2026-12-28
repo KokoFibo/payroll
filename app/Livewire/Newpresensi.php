@@ -227,7 +227,7 @@ class Newpresensi extends Component
                                 }
                             } else {
                                 // bukan Tanggal Khusus
-                                if (is_saturday($d->date)) {
+                                if (is_saturday($d->date, $d->shift)) {
                                     if ($jam_kerja >= 6) {
                                         // $jam_lembur = $jam_lembur + 1;
                                         $tambahan_shift_malam = 1;
@@ -547,7 +547,7 @@ class Newpresensi extends Component
         if ($dataKaryawan->jabatan_id == 17 && $data->shift == 'Malam') {
             if (is_sunday($data->date) || is_libur_nasional($data->date)) {
                 $data->total_jam_kerja = min($data->total_jam_kerja, 16);
-            } elseif (is_saturday($data->date)) {
+            } elseif (is_saturday($data->date, $data->shift)) {
                 $data->total_jam_kerja = min($data->total_jam_kerja, 6);
             } else {
                 $data->total_jam_kerja = min($data->total_jam_kerja, 8);

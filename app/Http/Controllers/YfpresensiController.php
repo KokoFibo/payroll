@@ -508,13 +508,23 @@ class YfpresensiController extends Controller
             $tablePresensi = $tablePresensi
                 ->filter(fn ($punch, $index) => $cleanedPunchTimes[$index] !== null)
                 ->values();
+            $punchMalam25Desember = petakan_punch_malam_25_desember_2026(
+                $kh->date,
+                $tablePresensi->pluck('time')->all(),
+            );
             // $is_saturday = is_saturday($kh->date);
             // Batasanm Puasa
 
             // ok2 selama puasa jam kerja sabtu disamakan dengan hari biasa khusus utk YCME
             //plk
             $gagal_scan = 0;
-            if (is_puasa($kh->date)) {
+            if ($punchMalam25Desember !== null) {
+                $shift = 'Malam';
+                $first_in = $punchMalam25Desember['first_in'];
+                $first_out = $punchMalam25Desember['first_out'];
+                $second_in = $punchMalam25Desember['second_in'];
+                $second_out = $punchMalam25Desember['second_out'];
+            } elseif (is_puasa($kh->date)) {
                 // if (get_placement($user_id) == 102 && $is_sunday && $kh->date === "2026-03-15") { // 1st Factory
                 //     $is_sunday = false;
                 // }
@@ -777,7 +787,9 @@ class YfpresensiController extends Controller
                             } elseif (Carbon::parse($tp->time)->betweenIncluded('15:01', '17:59') && $second_out == null) {
                                 $second_out = $tp->time;
                             } elseif (Carbon::parse($tp->time)->betweenIncluded(shortJam($second_out), '18:59') && $second_out != null) {
-                                $overtime_in = $tp->time;
+                                if (! is_punch_ganda_overtime_in_25_desember_2026($tgl, $second_out, $tp->time)) {
+                                    $overtime_in = $tp->time;
+                                }
                             } else {
                                 $overtime_out = $tp->time;
                             }
@@ -800,7 +812,9 @@ class YfpresensiController extends Controller
                             } elseif (Carbon::parse($tp->time)->betweenIncluded('03:01', '05:59') && $second_out == null) {
                                 $second_out = $tp->time;
                             } elseif (Carbon::parse($tp->time)->betweenIncluded(shortJam($second_out), '06:59') && $second_out != null) {
-                                $overtime_in = $tp->time;
+                                if (! is_punch_ganda_overtime_in_25_desember_2026($tgl, $second_out, $tp->time)) {
+                                    $overtime_in = $tp->time;
+                                }
                             } else {
                                 $overtime_out = $tp->time;
                             }
