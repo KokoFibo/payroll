@@ -175,4 +175,120 @@ class YfpresensiBreakRuleTest extends TestCase
 
         $this->assertSame(['23:59', null], $cleaned);
     }
+
+    public function test_december_25_2026_combines_friday_day_and_saturday_night_schedules(): void
+    {
+        $date = '2026-12-25';
+
+        $this->assertTrue(is_jadwal_khusus_25_desember_2026($date));
+        $this->assertFalse(is_jadwal_khusus_25_desember_2026('2026-12-24'));
+        $this->assertTrue(is_friday($date));
+        $this->assertFalse(is_saturday($date, 'Pagi'));
+        $this->assertTrue(is_saturday($date, 'Malam'));
+        $this->assertSame(
+            [
+                ['group' => 1, 'out' => 20 * 60 + 30, 'in' => 21 * 60 + 30],
+                ['group' => 2, 'out' => 21 * 60, 'in' => 22 * 60],
+            ],
+            regular_break_pairs($date, 'Malam'),
+        );
+    }
+
+    public function test_december_25_2026_day_shift_ends_at_1530_with_six_hour_maximum(): void
+    {
+        $date = '2026-12-25';
+
+        $this->assertSame(6.0, hitung_jam_kerja('08:00', '11:30', '13:00', '15:30', null, 'Pagi', $date, 0, null));
+        $this->assertSame(5.0, hitung_jam_kerja('08:04', '11:30', '13:00', '15:30', 1, 'Pagi', $date, 0, null));
+        $this->assertSame(6.0, finalize_jam_kerja(7.5, 'Pagi', $date, 0));
+        $this->assertSame(6, finalize_jam_kerja(7.5, 'Pagi', $date, 17));
+        $this->assertSame(1, checkFirstOutLate('11:29', 'Pagi', $date, 0, null));
+        $this->assertNull(checkFirstOutLate('11:30', 'Pagi', $date, 0, null));
+        $this->assertSame(1, checkSecondInLate('13:04', 'Pagi', '11:30', $date, 0, null));
+        $this->assertSame(1.0, checkSecondOutLate('15:29', 'Pagi', $date, 0, null));
+        $this->assertNull(checkSecondOutLate('15:30', 'Pagi', $date, 0, null));
+        $this->assertSame(0, langsungLembur('15:59', $date, 'Pagi', 0, null));
+        $this->assertSame(0.5, langsungLembur('16:00', $date, 'Pagi', 0, null));
+    }
+
+    public function test_december_25_2026_night_shift_follows_saturday_rules(): void
+    {
+        $date = '2026-12-25';
+
+        $this->assertNull(checkFirstInLate('14:00', 'Malam', $date, null));
+        $this->assertNull(checkFirstInLate('17:03', 'Malam', $date, null));
+        $this->assertSame(1.0, checkFirstInLate('17:04', 'Malam', $date, null));
+        $this->assertSame(1, checkFirstOutLate('20:29', 'Malam', $date, 0, null));
+        $this->assertNull(checkFirstOutLate('20:30', 'Malam', $date, 0, null));
+        $this->assertNull(checkSecondInLate('21:33', 'Malam', '20:30', $date, 0, null));
+        $this->assertSame(1, checkSecondInLate('21:34', 'Malam', '20:30', $date, 0, null));
+        $this->assertSame(1.0, checkSecondOutLate('23:58', 'Malam', $date, 0, null));
+        $this->assertSame(0.0, checkSecondOutLate('23:59', 'Malam', $date, 0, null));
+        $this->assertSame(6, hitung_jam_kerja('17:00', '20:30', '21:30', '23:59', null, 'Malam', $date, 0, null));
+        $this->assertSame(6, finalize_jam_kerja(6.7, 'Malam', $date, 0));
+        $this->assertTrue(is_shift_malam_eligible('Malam', 0, 6, $date, 0));
+        $this->assertFalse(is_shift_malam_eligible('Malam', 0, 5.9, $date, 0));
+        $this->assertSame(
+            langsungLembur('06:00', '2026-12-05', 'Malam', 0, null),
+            langsungLembur('06:00', $date, 'Malam', 0, null),
+        );
+    }
+
+    public function test_upload_parser_uses_earliest_december_25_2026_night_punch_as_first_in(): void
+    {
+        $this->assertSame(
+            [
+                'first_in' => '16:42',
+                'first_out' => '21:02',
+                'second_in' => '21:42',
+                'second_out' => '00:02',
+            ],
+            petakan_punch_malam_25_desember_2026('2026-12-25', ['16:42', '21:02', '21:42', '00:02']),
+        );
+        $this->assertSame(
+            [
+                'first_in' => '16:49',
+                'first_out' => '20:31',
+                'second_in' => '21:27',
+                'second_out' => '00:31',
+            ],
+            petakan_punch_malam_25_desember_2026('2026-12-25', ['16:49', '20:31', '21:27', '00:31']),
+        );
+        $this->assertSame(
+            [
+                'first_in' => '21:04',
+                'first_out' => null,
+                'second_in' => '21:53',
+                'second_out' => '00:32',
+            ],
+            petakan_punch_malam_25_desember_2026('2026-12-25', ['21:04', '21:53', '00:32']),
+        );
+    }
+
+    public function test_special_upload_parser_does_not_apply_to_other_dates_or_day_shift(): void
+    {
+        $this->assertNull(petakan_punch_malam_25_desember_2026('2026-12-24', ['16:42', '21:02']));
+        $this->assertNull(petakan_punch_malam_25_desember_2026('2026-12-26', ['16:42', '21:02']));
+        $this->assertNull(petakan_punch_malam_25_desember_2026('2026-12-25', ['07:50', '11:30', '13:00', '15:30']));
+        $this->assertNull(petakan_punch_malam_25_desember_2026('2026-12-25', []));
+    }
+
+    public function test_december_25_2026_overtime_in_within_ten_minutes_is_double_punch(): void
+    {
+        $date = '2026-12-25';
+
+        $this->assertTrue(is_punch_ganda_overtime_in_25_desember_2026($date, '17:00', '17:10'));
+        $this->assertTrue(is_punch_ganda_overtime_in_25_desember_2026($date, '05:00', '05:10'));
+        $this->assertTrue(is_punch_ganda_overtime_in_25_desember_2026($date, '15:34', '15:37'));
+        $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026($date, '17:00', '17:11'));
+        $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026($date, '17:10', '17:00'));
+    }
+
+    public function test_december_25_2026_double_punch_rule_does_not_apply_to_other_dates(): void
+    {
+        $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026('2026-12-24', '17:00', '17:10'));
+        $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026('2026-12-26', '17:00', '17:10'));
+        $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026('2025-12-25', '17:00', '17:10'));
+        $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026('2026-12-25', null, '17:10'));
+    }
 }
