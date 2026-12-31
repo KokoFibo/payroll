@@ -304,7 +304,7 @@ class Yfpresensiindexwr extends Component
 
 
                     if ($d->shift == 'Malam') {
-                        if (is_saturday($d->date, $d->shift)) {
+                        if (is_saturday($d->date)) {
                             if ($jam_kerja >= 6) {
                                 // $jam_lembur = $jam_lembur + 1;
                                 $tambahan_shift_malam = 1;
@@ -337,9 +337,6 @@ class Yfpresensiindexwr extends Component
                     }
                     if ($d->karyawan->jabatan_id == 17 && is_sunday($d->date)) {
                         $jam_kerja = hitung_jam_kerja($d->first_in, $d->first_out, $d->second_in, $d->second_out, $d->late, $d->shift, $d->date, $d->karyawan->jabatan_id, get_placement($d->user_id));
-                    }
-                    if (is_jadwal_khusus_25_desember_2026($d->date)) {
-                        $jam_kerja = min($jam_kerja, 6);
                     }
                     if ($d->karyawan->jabatan_id == 17 && is_saturday($d->date)) {
                         // $jam_lembur = 0;
@@ -457,7 +454,7 @@ class Yfpresensiindexwr extends Component
                             }
                         } else {
                             // bukan Tanggal Khusus
-                            if (is_saturday($d->date, $d->shift)) {
+                            if (is_saturday($d->date)) {
                                 if ($jam_kerja >= 6) {
                                     // $jam_lembur = $jam_lembur + 1;
                                     $tambahan_shift_malam = 1;
@@ -666,7 +663,7 @@ class Yfpresensiindexwr extends Component
         // hitung tambahan shift malam
 
         if ($data->shift == 'Malam') {
-            if (is_saturday($data->date, $data->shift)) {
+            if (is_saturday($data->date)) {
                 if ($data->total_jam_kerja >= 6) {
                     // $jam_lembur = $jam_lembur + 1;
                     $data->shift_malam = 1;
@@ -693,7 +690,7 @@ class Yfpresensiindexwr extends Component
         if ($dataKaryawan->jabatan_id == 17 && $data->shift == 'Malam') {
             if (is_sunday($data->date) || is_libur_nasional($data->date)) {
                 $data->total_jam_kerja = min($data->total_jam_kerja, 16);
-            } elseif (is_saturday($data->date, $data->shift)) {
+            } elseif (is_saturday($data->date)) {
                 $data->total_jam_kerja = min($data->total_jam_kerja, 6);
             } else {
                 $data->total_jam_kerja = min($data->total_jam_kerja, 8);
