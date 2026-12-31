@@ -404,8 +404,7 @@
                             {{ is_40_days($month, $year) == true || isDataUtamaLengkap() > 0 ? 'disabled' : '' }}
                             class="btn btn-primary btn-sm">{{ __('old Rebuild') }}</button>
                     @endif
-                    {{-- <button wire:click="newRebuild" {{ is_40_days($month, $year) == true ? 'disabled' : '' }}
-                    class="btn btn-primary nightowl-daylight">{{ __('Rebuild') }}</button> --}}
+
                     <button wire:click="rebuildOptimized" {{ is_40_days($month, $year) == true ? 'disabled' : '' }}
                         class="btn btn-primary btn-sm">
                         <i class="fa-solid fa-rotate me-1"></i>{{ __('Rebuild') }}

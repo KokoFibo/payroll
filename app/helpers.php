@@ -1611,6 +1611,10 @@ function is_puasa($tgl)
 
 function is_libur_nasional($tanggal)
 {
+    if (is_jadwal_khusus_26_desember_2026($tanggal)) {
+        return true;
+    }
+
     // if ($tanggal === '2025-04-18') {
     //     return false;
     // }
@@ -2399,11 +2403,14 @@ function finalize_jam_kerja($jam_kerja, $shift, $tgl, $jabatan)
     if (is_jadwal_khusus_25_desember_2026($tgl)) {
         $hours = min(6, $hours);
     }
+    if (is_jadwal_khusus_26_desember_2026($tgl)) {
+        $hours = min($shift === 'Malam' ? 8 : 7.5, $hours);
+    }
 
-    $is_friday_schedule = Carbon::parse($tgl)->isFriday()
+    $is_friday_schedule = (Carbon::parse($tgl)->isFriday() || is_jadwal_khusus_26_desember_2026($tgl))
         && ! (is_jadwal_khusus_25_desember_2026($tgl) && $shift === 'Malam');
 
-    if ($jabatan != 17 && $is_friday_schedule) {
+    if ($is_friday_schedule && ($jabatan != 17 || is_jadwal_khusus_26_desember_2026($tgl))) {
         if ($shift === 'Pagi') {
             $hours = min(7.5, $hours);
         }
@@ -2924,7 +2931,7 @@ function is_shift_malam_eligible($shift, $late, $total_jam_kerja, $tanggal, $jab
         $minimum_hours = is_saturday($tanggal, $shift) ? 6 : 8;
     } else {
         $minimum_hours = (
-            Carbon::parse($tanggal)->isSaturday()
+            (Carbon::parse($tanggal)->isSaturday() && ! is_jadwal_khusus_26_desember_2026($tanggal))
             || (is_jadwal_khusus_25_desember_2026($tanggal) && $shift === 'Malam')
         ) ? 6 : 8;
     }
@@ -3143,7 +3150,7 @@ function regular_break_pairs($tanggal, $shift)
     $date = Carbon::parse($tanggal);
 
     if ($shift === 'Pagi') {
-        if ($date->isFriday()) {
+        if ($date->isFriday() || is_jadwal_khusus_26_desember_2026($tanggal)) {
             return [
                 ['group' => 1, 'out' => 11 * 60 + 30, 'in' => 13 * 60],
             ];
@@ -3157,7 +3164,8 @@ function regular_break_pairs($tanggal, $shift)
     }
 
     if ($shift === 'Malam') {
-        if ($date->isSaturday() || is_jadwal_khusus_25_desember_2026($tanggal)) {
+        if (($date->isSaturday() && ! is_jadwal_khusus_26_desember_2026($tanggal))
+            || is_jadwal_khusus_25_desember_2026($tanggal)) {
             return [
                 ['group' => 1, 'out' => 20 * 60 + 30, 'in' => 21 * 60 + 30],
                 ['group' => 2, 'out' => 21 * 60, 'in' => 22 * 60],
@@ -4039,6 +4047,11 @@ function is_jadwal_khusus_25_desember_2026($tgl)
     return $tgl === '2026-12-25';
 }
 
+function is_jadwal_khusus_26_desember_2026($tgl)
+{
+    return $tgl === '2026-12-26';
+}
+
 function petakan_punch_malam_25_desember_2026($tgl, array $punchTimes)
 {
     if (! is_jadwal_khusus_25_desember_2026($tgl)) {
@@ -4101,7 +4114,7 @@ function is_punch_ganda_overtime_in_25_desember_2026($tgl, $secondOut, $overtime
 
 function is_friday($tgl)
 {
-    if (is_jadwal_khusus_25_desember_2026($tgl)) {
+    if (is_jadwal_khusus_25_desember_2026($tgl) || is_jadwal_khusus_26_desember_2026($tgl)) {
         return true;
     }
 
@@ -4121,6 +4134,9 @@ function is_saturday($tgl, $shift = null)
 {
     if (is_jadwal_khusus_25_desember_2026($tgl)) {
         return $shift === 'Malam';
+    }
+    if (is_jadwal_khusus_26_desember_2026($tgl)) {
+        return false;
     }
 
     $hari_khusus = cek_hari_khusus($tgl);

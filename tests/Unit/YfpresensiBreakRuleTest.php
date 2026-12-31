@@ -291,4 +291,57 @@ class YfpresensiBreakRuleTest extends TestCase
         $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026('2025-12-25', '17:00', '17:10'));
         $this->assertFalse(is_punch_ganda_overtime_in_25_desember_2026('2026-12-25', null, '17:10'));
     }
+
+    public function test_december_26_2026_is_a_friday_schedule_and_holiday(): void
+    {
+        $date = '2026-12-26';
+
+        $this->assertTrue(is_jadwal_khusus_26_desember_2026($date));
+        $this->assertFalse(is_jadwal_khusus_26_desember_2026('2026-12-25'));
+        $this->assertTrue(is_friday($date));
+        $this->assertFalse(is_saturday($date, 'Pagi'));
+        $this->assertFalse(is_saturday($date, 'Malam'));
+        $this->assertTrue(is_libur_nasional($date));
+        $this->assertSame(
+            [
+                ['group' => 1, 'out' => 11 * 60 + 30, 'in' => 13 * 60],
+            ],
+            regular_break_pairs($date, 'Pagi'),
+        );
+        $this->assertSame(
+            [
+                ['group' => 1, 'out' => 23 * 60, 'in' => 24 * 60],
+                ['group' => 2, 'out' => 23 * 60 + 30, 'in' => 24 * 60 + 30],
+                ['group' => 3, 'out' => 24 * 60, 'in' => 25 * 60],
+            ],
+            regular_break_pairs($date, 'Malam'),
+        );
+    }
+
+    public function test_december_26_2026_uses_friday_work_hours_for_both_shifts(): void
+    {
+        $date = '2026-12-26';
+
+        $this->assertSame(7.5, hitung_jam_kerja('08:00', '11:30', '13:00', '17:00', null, 'Pagi', $date, 0, null));
+        $this->assertSame(8.0, hitung_jam_kerja('20:00', '23:30', '00:30', '05:00', null, 'Malam', $date, 0, null));
+        $this->assertNull(checkFirstInLate('20:03', 'Malam', $date, null));
+        $this->assertSame(1.0, checkFirstInLate('20:04', 'Malam', $date, null));
+        $this->assertNull(checkSecondOutLate('05:00', 'Malam', $date, 0, null));
+        $this->assertTrue(is_shift_malam_eligible('Malam', 0, 8, $date, 0));
+        $this->assertFalse(is_shift_malam_eligible('Malam', 0, 7.5, $date, 0));
+        $this->assertSame(
+            langsungLembur('06:00', '2026-12-18', 'Malam', 0, null),
+            langsungLembur('06:00', $date, 'Malam', 0, null),
+        );
+        $this->assertSame(7.5, finalize_jam_kerja(7.5, 'Pagi', $date, 0));
+        $this->assertSame(7.5, finalize_jam_kerja(7.5, 'Pagi', $date, 17));
+        $this->assertSame(7.5, finalize_jam_kerja(7.5, 'Pagi', $date, 21));
+        $this->assertSame(7.5, finalize_jam_kerja(8, 'Pagi', $date, 0));
+        $this->assertSame(8.0, finalize_jam_kerja(8, 'Malam', $date, 0));
+        $this->assertSame(8.0, finalize_jam_kerja(8, 'Malam', $date, 17));
+        $this->assertSame(
+            7.5,
+            hitung_jam_kerja('06:56', null, null, '17:13', 0, 'Pagi', $date, 17, null),
+        );
+    }
 }
